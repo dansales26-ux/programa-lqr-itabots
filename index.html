@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Programa LQR Itabots</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@1,700;1,800;1,900&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: central de treino de uma equipe de competição — enérgica, mas organizada como um caderno de engenharia.
+   IDEA: o brasão Itabots (roxo profundo com aro dourado) + o tapete de missões visto de cima.
+   PICTURE: o vídeo animado do robô no tapete (sem correção × giroscópio × LQR) ocupa o primeiro ecrã.
+   COLOUR and TYPE: roxo #2b0d5e dominante, ouro #f2c318 de apoio, magenta #e536c9 como acento, ciano dos Kids; Exo 2 itálica como os logos, Nunito no texto.
+   LAYOUT: cabeçalho roxo com abas; vistas por #hash: início, trilha, ajustes, central. */
+:root{color-scheme:light dark;--bg:light-dark(#f7f4fc,#110a22);--ink:light-dark(#1c1330,#efe9fb);--mut:light-dark(#5d5373,#b3a9c9);--card:light-dark(#ffffff,#1b1233);--line:light-dark(#e3dcf0,#33264f);
+--roxo:#2b0d5e;--roxo2:#4b1c9a;--ouro:#f2c318;--mag:#e536c9;--cia:#36c6ee;--ok:#1f9d55;--warn:#d97706;--bad:#dc2626;
+--mot:#3d8be6;--mov:#e255c2;--ctl:#f2b13c;--evt:#e9c33f;--op:#55b955;--sen:#4ec3ea;--var:#ff8c1a;--my:#ff6680}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Exo 2",Nunito,sans-serif;font-style:italic;font-weight:800;line-height:1.08;text-wrap:balance;margin:0 0 10px}
+h1{font-size:clamp(30px,4.6vw,48px)}h2{font-size:clamp(25px,3.2vw,34px)}h3{font-size:19px}
+p{max-width:72ch}.mut{color:var(--mut)}.sm{font-size:14px}
+a{color:light-dark(#6b2bd1,#c9a6ff)}
+.wrap{max-width:1240px;margin:auto}.band{padding:clamp(26px,4vw,56px) max(5vw,16px)}
+header.top{background:radial-gradient(120% 140% at 80% -20%,#5b22b8 0,var(--roxo) 55%,#1b0640 100%);color:#fff;border-bottom:5px solid var(--ouro)}
+.bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:12px max(5vw,16px)}
+.brand{display:flex;align-items:center;gap:12px;color:#fff;text-decoration:none;margin-right:auto}
+.brand img{width:52px;height:52px;border-radius:50%;box-shadow:0 0 0 3px var(--ouro)}
+.brand b{font:900 italic 22px "Exo 2",sans-serif;letter-spacing:.3px}.brand small{display:block;font-size:13px;opacity:.85}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:0 max(5vw,16px) 12px}
+.tabs a{flex:none;color:#fff;text-decoration:none;font-weight:800;padding:9px 16px;border-radius:99px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);min-height:40px}
+.tabs a[aria-current=page]{background:var(--ouro);color:var(--roxo);border-color:var(--ouro)}
+.teams{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.team{display:flex;align-items:center;gap:6px;border:2px solid transparent;background:rgba(255,255,255,.08);color:#fff;border-radius:99px;padding:3px 10px 3px 3px;font:800 13px Nunito,sans-serif;cursor:pointer;min-height:40px}
+.team img{width:32px;height:32px;border-radius:50%}
+.team[aria-pressed=true]{border-color:var(--ouro);background:rgba(242,195,24,.18)}
+.who{font-size:13px;background:rgba(0,0,0,.25);padding:6px 10px;border-radius:99px}
+.view{display:none}.view.on{display:block}
+.hero{background:linear-gradient(180deg,var(--roxo) 0,#1d0847 100%);color:#fff;padding:26px max(5vw,16px) 30px}
+.hero p{color:#e5dbff}
+.player{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:16px;margin-top:16px}
+.screen{position:relative;aspect-ratio:16/9;background:#0d0620;border-radius:18px;overflow:hidden;box-shadow:0 0 0 3px var(--ouro),0 20px 50px rgba(20,0,60,.45)}
+.screen canvas{position:absolute;inset:0;width:100%;height:100%}
+.ctrl{display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap}
+.prog{flex:1;height:10px;background:rgba(255,255,255,.18);border-radius:9px;position:relative;cursor:pointer;min-width:160px}
+.prog i{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,var(--mag),var(--ouro));border-radius:9px}
+.prog b{position:absolute;top:-3px;width:3px;height:16px;background:var(--roxo2);opacity:.5}
+.chap{display:flex;flex-direction:column;gap:6px;color:var(--ink)}
+.chap button{text-align:left;background:var(--card);color:var(--ink);border:1px solid var(--line);font-weight:700}
+.chap button[aria-current=true]{border-color:var(--mag);box-shadow:inset 4px 0 0 var(--mag)}
+.cap{min-height:3.2em;font-size:17px;color:#fff;margin:10px 0 0;max-width:80ch}
+button,.btn{font:800 15px Nunito,sans-serif;border:0;border-radius:12px;padding:10px 16px;background:var(--roxo2);color:#fff;cursor:pointer;min-height:44px}
+button.ghost{background:transparent;color:inherit;border:1px solid var(--line)}
+button.gold{background:var(--ouro);color:var(--roxo)}
+button.small{min-height:34px;padding:6px 10px;font-size:13px}
+button:focus-visible,input:focus,select:focus,textarea:focus,a:focus-visible{outline:3px solid var(--mag);outline-offset:2px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+.kpi b{display:block;font:900 italic clamp(30px,4vw,44px)/1 "Exo 2",sans-serif;color:var(--roxo2)}
+:root[data-theme=dark] .kpi b{color:#c9a6ff}@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .kpi b{color:#c9a6ff}}
+table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;padding:10px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:14px;color:var(--mut)}
+td.n{text-align:right;white-space:nowrap}
+.scroll{overflow-x:auto}
+.pill{display:inline-block;border-radius:99px;padding:2px 10px;font-size:13px;font-weight:800;white-space:nowrap}
+.p-ok{background:light-dark(#d9f5e4,#123d26);color:light-dark(#11653a,#7fe0a8)}.p-run{background:light-dark(#fff0cc,#3d2e08);color:light-dark(#8a5a00,#ffd36b)}.p-no{background:light-dark(#ece8f4,#2a2140);color:var(--mut)}.p-bad{background:light-dark(#fde2e2,#401414);color:light-dark(#a11d1d,#ff9b9b)}
+details.fase{background:var(--card);border:1px solid var(--line);border-radius:18px;margin:12px 0;overflow:hidden}
+details.fase>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:14px;align-items:center;padding:14px 16px;min-height:72px}
+details.fase>summary::-webkit-details-marker{display:none}
+.num{width:52px;height:52px;border-radius:14px;background:var(--roxo);color:var(--ouro);display:grid;place-items:center;font:900 italic 24px "Exo 2",sans-serif}
+details.fase[open]>summary{border-bottom:1px solid var(--line)}
+.fbody{padding:16px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:22px}
+.fbody h4{margin:14px 0 6px;font-size:16px}
+ol.st{padding-left:20px;margin:6px 0}ol.st li{margin:4px 0}
+.crit{border-left:4px solid var(--ok);background:light-dark(#eefaf3,#10261b);padding:10px 12px;border-radius:0 10px 10px 0;margin:10px 0}
+.fix{border-left:4px solid var(--warn);background:light-dark(#fff7e6,#2a1e07);padding:10px 12px;border-radius:0 10px 10px 0;margin:10px 0}
+form.f{display:grid;gap:10px;background:light-dark(#f4f0fb,#160d2b);border:1px dashed var(--line);border-radius:14px;padding:14px;margin-top:12px}
+label.l{display:grid;gap:4px;font-size:14px;font-weight:700}
+input,select,textarea{font:600 16px Nunito,sans-serif;padding:9px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:44px;width:100%}
+textarea{min-height:90px;resize:vertical}textarea.code{font:13px/1.45 ui-monospace,Menlo,monospace;min-height:140px}
+.row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.msg{font-size:14px;font-weight:700;min-height:1.2em}
+.board{display:grid;gap:10px}
+.item{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.item .meta{font-size:13px;color:var(--mut)}
+pre{background:light-dark(#f4f0fb,#160d2b);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:13px;overflow-x:auto;white-space:pre-wrap;line-height:1.45}
+.stack{overflow-x:auto;padding:6px 2px}
+.blk{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;color:#fff;font-weight:700;font-size:14px;padding:7px 12px;border-radius:6px;margin:2px 0;border:1px solid rgba(0,0,0,.15);white-space:nowrap}
+.brow{display:block}.ind{padding-left:22px;border-left:14px solid var(--c)}
+.capb{display:block}.capb .blk{border-radius:6px 6px 6px 0}.def{border-radius:18px 18px 6px 6px;padding:12px 14px}
+.in{background:#fff;color:#4a4f60;border-radius:99px;padding:1px 9px}.v{background:var(--var);border-radius:99px;padding:1px 9px;border:1px solid rgba(0,0,0,.15)}
+.a{background:#ff9daf;border-radius:99px;padding:1px 9px;border:1px solid rgba(0,0,0,.15)}
+.o{background:var(--op);border-radius:14px;padding:1px 8px;border:1px solid rgba(0,0,0,.18);display:inline-flex;flex-wrap:wrap;gap:5px;align-items:center}
+.bo{background:var(--op);clip-path:polygon(10px 0,calc(100% - 10px) 0,100% 50%,calc(100% - 10px) 100%,10px 100%,0 50%);padding:2px 16px;display:inline-flex;gap:5px;align-items:center}
+.s{background:var(--sen);border-radius:99px;padding:1px 9px;border:1px solid rgba(0,0,0,.15)}.m{background:var(--mot);border-radius:99px;padding:1px 9px;border:1px solid rgba(0,0,0,.2)}
+.dd{background:rgba(0,0,0,.18);border-radius:99px;padding:1px 9px}
+.chg{outline:3px dashed #e11d48;outline-offset:2px}.del{opacity:.6;text-decoration:line-through;outline:3px dashed #e11d48;outline-offset:2px}
+.redk{display:inline-block;outline:3px dashed #e11d48;outline-offset:1px;padding:0 6px;border-radius:4px}
+.cen{display:inline-block;font-size:12px;font-weight:800;border-radius:99px;padding:1px 9px;margin-left:8px;vertical-align:middle;background:light-dark(#efe6ff,#2d1d55);color:light-dark(#4b1c9a,#d3bcff);font-family:Nunito,sans-serif;font-style:normal}
+.cen.op{background:light-dark(#fff1c2,#3d300a);color:light-dark(#7a5a00,#ffd86b)}
+.calc{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:20px}
+.f2{display:grid;grid-template-columns:1fr 96px;gap:8px;align-items:center;margin:5px 0;font-size:14px}.f2 input{text-align:right}
+.gains{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.g{border-radius:14px;padding:10px 14px;color:#fff}.g b{display:block;font:900 italic clamp(26px,3.6vw,38px)/1.05 "Exo 2",sans-serif}.g span{font-size:13px}
+.fig{position:relative;min-height:300px;border-radius:16px;overflow:hidden;background:light-dark(#efeaf7,#1a1130);border:1px solid var(--line)}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.leg{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:8px;font-size:14px}.leg i{display:inline-block;width:20px;height:5px;border-radius:3px;vertical-align:middle;margin-right:6px}
+.links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.lk{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;text-decoration:none;color:var(--ink);min-height:64px}
+.lk span.play{flex:none;width:44px;height:44px;border-radius:50%;background:var(--mag);display:grid;place-items:center;color:#fff;font-size:18px}
+.note{font-size:13px;color:var(--mut)}
+.modal{position:fixed;inset:0;background:rgba(10,0,30,.62);display:grid;place-items:center;z-index:60;padding:16px}.mbox{background:var(--card);color:var(--ink);border-radius:18px;padding:20px;max-width:420px;width:100%;max-height:92vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--roxo);color:#fff;padding:10px 16px;border-radius:12px;font-weight:700;box-shadow:0 8px 30px rgba(0,0,0,.3);opacity:0;transition:opacity .2s;pointer-events:none;z-index:50}
+.toast.on{opacity:1}
+.check{display:flex;flex-wrap:wrap;gap:8px}.check label{display:flex;gap:6px;align-items:center;font-size:14px;min-height:36px}.check input{width:20px;height:20px;min-height:0}
+@media(max-width:900px){.player,.calc,.fbody,.grid2{grid-template-columns:minmax(0,1fr)}.grid3{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.links,.row2,.gains{grid-template-columns:minmax(0,1fr)}details.fase>summary{grid-template-columns:44px minmax(0,1fr)}details.fase>summary .pill{grid-column:2}.num{width:42px;height:42px;font-size:20px}
+table{font-size:13px}.stk thead{display:none}.stk tr{display:grid;padding-block:10px}.stk td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stk td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:800}.stk td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stk td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
+
+<header class="top">
+<div class="bar">
+<a class="brand" href="#inicio"><img src="img/itabots.jpg" alt="Logo Itabots"><span><b>Programa LQR</b><small>Itabots · TBR 2026 categoria High</small></span></a>
+<div class="teams" id="teams" role="group" aria-label="Escolha sua equipe"></div>
+<span class="who" id="who">Conectando…</span><button type="button" id="bLogin" class="gold small" hidden>Entrar</button>
+</div>
+<nav class="tabs" aria-label="Seções">
+<a href="#inicio">1 · Entender</a><a href="#trilha">2 · Trilha de implementação</a><a href="#ajustes">3 · Coeficientes</a><a href="#central">4 · Central de comando</a>
+</nav>
+</header>
+
+<main>
+<!-- ============ INÍCIO ============ -->
+<section class="view" id="v-inicio">
+<div class="hero"><div class="wrap">
+<h1>Reta reta, curva certa, parada precisa</h1>
+<p>Como o nosso robô deixou de “achar” que anda reto e passou a se corrigir sozinho. Assista ao vídeo, leia a comparação e siga a trilha.</p>
+<div class="player">
+<div>
+<div class="screen"><canvas id="cv" aria-label="Vídeo animado: robô no tapete com e sem LQR"></canvas></div>
+<div class="ctrl">
+<button id="bPlay" class="gold" type="button" aria-label="Reproduzir">▶ Assistir</button>
+<div class="prog" id="prog" role="slider" aria-label="Posição do vídeo" tabindex="0"><i id="progI"></i></div>
+<span id="tm" class="sm" style="white-space:nowrap">0:00</span>
+<button id="bVoz" class="ghost small" type="button" hidden aria-pressed="false" style="color:#fff">🔈 Narração</button>
+</div>
+<p class="cap" id="cap" aria-live="polite"></p>
+</div>
+<div class="chap" id="chap" aria-label="Capítulos"></div>
+</div>
+</div></div>
+
+<section class="band"><div class="wrap grid2">
+<div>
+<h2>O que é LQR?</h2>
+<p><b>LQR</b> quer dizer <i>Linear Quadratic Regulator</i>, regulador linear quadrático. É uma forma de calcular a correção dos motores usando um <b>modelo do robô</b> e olhando <b>vários estados ao mesmo tempo</b>.</p>
+<p>No nosso caso são dois estados: o <b>ângulo θ</b>, lido pelo giroscópio, e o <b>desvio lateral y</b>, quanto o robô já saiu da linha para o lado. O hub estima o y somando, a cada volta do loop, a distância andada vezes o seno do ângulo.</p>
+<p>A correção é uma soma simples: <b>u = K_Y·y + K_TH·θ</b>. O segredo está nos ganhos K_Y e K_TH: eles não são chutados. Saem de uma conta (a equação de Riccati) que equilibra três coisas que a equipe escolhe: quanto desvio lateral tolera, quanto erro de ângulo tolera e quanta força de motor quer gastar na correção.</p>
+<p>Com isso, se o robô é empurrado ou sai torto, ele não só endireita: ele <b>volta para a linha original</b>.</p>
+</div>
+<div>
+<h2>Convencional × PID × LQR</h2>
+<div class="scroll"><table class="stk"><thead><tr><th></th><th>Convencional (mover)</th><th>PID no giroscópio</th><th>LQR (o nosso)</th></tr></thead><tbody>
+<tr><td><b>O que mede</b></td><td>Só os encoders, para manter as rodas sincronizadas</td><td>Um erro: o ângulo</td><td>Ângulo e desvio lateral juntos</td></tr>
+<tr><td><b>Como corrige</b></td><td>Não corrige a direção</td><td>Proporcional ao erro, à soma e à variação dele</td><td>Ganhos calculados por um modelo do robô</td></tr>
+<tr><td><b>Depois de um empurrão</b></td><td>Segue torto</td><td>Endireita, mas fica paralelo, ao lado da linha</td><td>Volta para a linha original</td></tr>
+<tr><td><b>Como ajustar</b></td><td>Nada a ajustar</td><td>Tentativa e erro em Kp, Ki, Kd</td><td>Escolher tolerâncias; a calculadora dá os ganhos</td></tr>
+<tr><td><b>No nosso teste</b></td><td>Até 5,5 cm de erro em 140 cm</td><td>—</td><td>Até 1,0 cm em 140 cm</td></tr>
+</tbody></table></div>
+<p class="note">Os números da última linha são das 10 largadas de 140 cm feitas pela equipe de desenvolvimento (50% e 80% de velocidade), em madeira. O LQR reduziu a dispersão em 79% e o maior desvio em 82%.</p>
+</div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+<h2>Os três blocos que a equipe vai usar</h2>
+<div class="grid3">
+<div class="card"><h3>LQR reto</h3><p class="sm">Substitui o <b>mover por X rotações</b>. Anda a distância pedida corrigindo ângulo e desvio lateral, com rampa de aceleração e frenagem. Rotações negativas andam de ré.</p></div>
+<div class="card"><h3>Gyro turn absoluto</h3><p class="sm">Gira até o <b>RUMO</b>, a direção que o robô deveria ter desde a base. O erro de uma curva não passa para a próxima: a reta seguinte corrige a sobra.</p></div>
+<div class="card"><h3>LQR até objeto</h3><p class="sm">Anda reto com LQR até o sensor de distância ver o objeto, freia nos últimos centímetros e para na distância pedida. Tem um limite de segurança em rotações.</p></div>
+</div>
+<h3 style="margin-top:24px">Vídeos de referência</h3>
+<div class="links">
+<a class="lk" href="https://youtu.be/E_RDCFOlJx4" target="_blank" rel="noopener"><span class="play">▶</span><span><b>Explicação matemática do código</b><br><span class="sm mut">YouTube · abre em outra aba</span></span></a>
+<a class="lk" href="https://youtube.com/shorts/wvcm1tfe67A" target="_blank" rel="noopener"><span class="play">▶</span><span><b>O sistema que adotamos no nosso robô</b><br><span class="sm mut">YouTube Shorts · abre em outra aba</span></span></a>
+</div>
+<p style="margin-top:20px"><a class="btn" href="#trilha" style="text-decoration:none;display:inline-block">Começar a trilha →</a></p>
+</div></section>
+</section>
+
+<!-- ============ TRILHA ============ -->
+<section class="view" id="v-trilha"><div class="band"><div class="wrap">
+<h2>Trilha de implementação</h2>
+<p>Onze fases. Da 0 à 8 é o caminho principal; a 9 e a 10 são opcionais, para quem quiser ir além. Cada fase tem o que montar, o teste, o critério para passar e o que ajustar se não passar. Registre o resultado no formulário da fase: o técnico acompanha tudo na Central de comando.</p>
+<div class="card" style="margin:14px 0"><h3>Mapa dos cenários</h3><p class="sm mut" style="margin-top:0">Os cinco cenários estudados no início do projeto e onde cada um aparece na trilha. Os 10 passos da calibração original estão nas fases 1 a 5, na mesma ordem: passos 1–4 na fase 1, 5–7 na fase 2, 8 na fase 3, 9 na fase 4 e 10 na fase 5.</p>
+<div class="scroll"><table class="stk"><thead><tr><th>Cenário</th><th>O que é</th><th>Onde na trilha</th><th>Situação</th></tr></thead><tbody>
+<tr><td><b>A</b></td><td>LQR com 2 estados (ângulo + desvio lateral)</td><td>Fases 2 e 3 (passos 5 a 8 da calibração)</td><td><span class="pill p-ok">Caminho principal</span></td></tr>
+<tr><td><b>B</b></td><td>LQI: LQR + integral do desvio (K_I), para quando o robô puxa sempre para um lado</td><td>Fase 5 (passo 10), depois do ajuste com carga da fase 4 (passo 9)</td><td><span class="pill p-run">Se precisar</span></td></tr>
+<tr><td><b>C</b></td><td>Rumo absoluto: giroscópio zerado só na base; curvas e retas pelo RUMO</td><td>Fase 6</td><td><span class="pill p-ok">Caminho principal</span></td></tr>
+<tr><td><b>D</b></td><td>LQR na linha: sensor de cor mede o desvio lateral de verdade</td><td>Fase 9</td><td><span class="pill p-no">Opcional</span></td></tr>
+<tr><td><b>E</b></td><td>O mesmo LQR em Python, com giroscópio em 0,1° e loop mais rápido</td><td>Fase 10</td><td><span class="pill p-no">Opcional</span></td></tr>
+<tr><td><b>Extra</b></td><td>LQR até objeto (sensor de distância)</td><td>Fase 7</td><td><span class="pill p-ok">Caminho principal</span></td></tr>
+</tbody></table></div></div>
+<p class="sm" id="teamHint"></p>
+<div id="quadro"></div>
+<div id="fases"></div>
+</div></div></section>
+
+<!-- ============ AJUSTES ============ -->
+<section class="view" id="v-ajustes"><div class="band"><div class="wrap">
+<h2>Coeficientes e ajuste fino</h2>
+<div class="grid2">
+<div>
+<h3>Valores da sua equipe</h3>
+<p class="sm mut" id="valsNote">Valores padrão do técnico. Cada equipe pode salvar os seus depois de calibrar.</p>
+<form class="f" id="fVals" style="margin-top:6px"></form>
+</div>
+<div>
+<h3>Bloco de ajustes para copiar no robô</h3>
+<p class="sm mut">Atualiza sozinho com os valores ao lado. Vai logo no início do programa.</p>
+<div class="stack" id="setupBlk"></div>
+</div>
+</div>
+<h3 style="margin-top:30px">Calculadora de ganhos LQR</h3>
+<p class="sm">Coloque as medidas do robô e quanto erro a equipe tolera. A calculadora resolve a equação de Riccati e simula 150 cm com o robô saindo 2° torto.</p>
+<div class="calc">
+<div class="card" id="calcIn"></div>
+<div>
+<div class="gains">
+<div class="g" style="background:var(--mov)"><span>K_Y · % por cm</span><b id="oKY">–</b></div>
+<div class="g" style="background:var(--mot)"><span>K_TH · % por grau</span><b id="oKT">–</b></div>
+<div class="g" style="background:var(--roxo2)"><span>K_I · % por cm²</span><b id="oKI">0</b></div>
+</div>
+<div class="fig"><svg id="sim" role="img" aria-label="Trajetória simulada vista de cima"></svg></div>
+<div class="leg" id="leg"></div>
+<p><button type="button" id="bAplicar" class="gold">Usar estes ganhos na minha equipe</button> <span class="msg" id="mAplicar"></span></p>
+</div>
+</div>
+<h3 style="margin-top:30px">O que fazer quando…</h3>
+<div class="scroll"><table class="stk"><thead><tr><th>O que você vê</th><th>Causa provável</th><th>O que mudar</th></tr></thead><tbody>
+<tr><td>Ziguezague rápido, robô “nervoso”</td><td>K_TH alto para a resolução de 1° do giroscópio</td><td>Erro de ângulo tolerado 5 → 7, ou K_TH −30%</td></tr>
+<tr><td>Curvas largas em S, cruzando a linha várias vezes</td><td>K_Y alto em relação a K_TH</td><td>Desvio lateral tolerado 2 → 3 cm</td></tr>
+<tr><td>Endireita, mas termina deslocado de lado</td><td>K_Y baixo, ou o bloco lqr_y montado errado</td><td>Conferir lqr_y; desvio tolerado 2 → 1,5 cm</td></tr>
+<tr><td>Sempre termina do mesmo lado</td><td>Motores, pneus ou carga desbalanceados</td><td>Ligar a integral (K_I) na calculadora</td></tr>
+<tr><td>Gira e se afasta da linha</td><td>SINAL invertido</td><td>Trocar SINAL: 1 ↔ −1</td></tr>
+<tr><td>Uma curva vai pelo lado longo (270°)</td><td>Erro de rumo sem a correção de ±360</td><td>Conferir os dois “se” do bloco Erro de rumo</td></tr>
+<tr><td>O loop roda uma vez a mais</td><td>Outra pilha “quando o programa iniciar” no projeto</td><td>Botão direito → Limpar blocos; apagar pilhas velhas</td></tr>
+<tr><td>Distância final errada</td><td>Roda patina ou CM_ROT errado para o tapete</td><td>Recalibrar CM_ROT no tapete, aumentar RAMPA</td></tr>
+</tbody></table></div>
+</div></div></section>
+
+<!-- ============ CENTRAL ============ -->
+<section class="view" id="v-central"><div class="band"><div class="wrap">
+<h2>Central de comando</h2>
+<p id="centralIntro" class="mut">Aqui o técnico direciona testes, publica versões de código e acompanha cada equipe. Alunos veem as diretrizes e os códigos; só o técnico edita.</p>
+<div class="coach" hidden style="margin-bottom:14px"><button type="button" id="bSeed" class="ghost">Carregar dados iniciais</button> <span class="msg" id="mSeed"></span><p class="note">Use uma vez, logo depois de configurar o banco: traz os valores padrão, os 3 códigos aprovados e a primeira diretriz. Não apaga nada que já exista.</p></div>
+<h3>Progresso das equipes</h3>
+<div class="scroll"><table id="tProg"></table></div>
+<div class="grid2" style="margin-top:28px">
+<div>
+<h3>Diretrizes de teste</h3>
+<form class="f coach" id="fDir" hidden>
+<label class="l">Título<input id="dTit" required maxlength="120" placeholder="Ex.: Refazer a fase 3 no tapete oficial"></label>
+<div class="row2"><label class="l">Fase<select id="dFase"></select></label><label class="l">Prazo<input id="dPrazo" type="date"></label></div>
+<div class="l">Equipes<div class="check" id="dEq"></div></div>
+<label class="l">O que fazer<textarea id="dDesc" maxlength="2000" placeholder="Passos, velocidade, quantas largadas…"></textarea></label>
+<button type="submit">Publicar diretriz</button><span class="msg" id="mDir"></span>
+</form>
+<div class="board" id="lDir" style="margin-top:12px"></div>
+</div>
+<div>
+<h3>Versões de código</h3>
+<form class="f coach" id="fCod" hidden>
+<div class="row2"><label class="l">Nome<input id="cTit" required maxlength="80" placeholder="Ex.: LQR reto com rampa em S"></label><label class="l">Versão<input id="cVer" required maxlength="20" placeholder="Ex.: 2.1"></label></div>
+<div class="row2"><label class="l">Fase<select id="cFase"></select></label><label class="l">Situação<select id="cSit"><option>Em teste</option><option>Aprovado</option><option>Descartado</option></select></label></div>
+<label class="l">O que muda e por quê<textarea id="cDesc" maxlength="2000"></textarea></label>
+<label class="l">Blocos (texto, como os alunos devem montar)<textarea id="cCode" class="code" maxlength="20000" placeholder="Define …&#10;   altera …"></textarea></label>
+<button type="submit">Publicar versão</button><span class="msg" id="mCod"></span>
+</form>
+<div class="board" id="lCod" style="margin-top:12px"></div>
+</div>
+</div>
+<div class="coach" hidden style="margin-top:28px">
+<h3>Valores padrão (todas as equipes)</h3>
+<p class="sm mut">Usados por equipes que ainda não salvaram valores próprios.</p>
+<form class="f" id="fPad" style="max-width:560px"></form>
+</div>
+<h3 style="margin-top:28px">Resultados registrados</h3>
+<div class="row2" style="max-width:520px"><label class="l">Equipe<select id="rEq"></select></label><label class="l">Fase<select id="rFase"></select></label></div>
+<div class="scroll" style="margin-top:10px"><table class="stk" id="tRes"></table></div>
+</div></div></section>
+</main>
+<div class="modal" id="mLogin" hidden role="dialog" aria-modal="true" aria-labelledby="lgT"><div class="mbox">
+<h3 id="lgT">Entrar no Programa LQR</h3>
+<p class="sm mut">Entre para registrar resultados e salvar os valores da sua equipe. Sem entrar, você vê todo o conteúdo.</p>
+<button type="button" id="lgGoogle" class="gold" style="width:100%">Entrar com Google</button>
+<p class="sm mut" style="text-align:center;margin:12px 0 6px">ou com e-mail e senha</p>
+<form id="fLogin" class="f" style="margin:0">
+<label class="l">Nome (só para criar conta)<input id="lgNome" maxlength="60" autocomplete="name"></label>
+<label class="l">E-mail<input id="lgEmail" type="email" required autocomplete="email"></label>
+<label class="l">Senha (mínimo 6 caracteres)<input id="lgSenha" type="password" minlength="6" required autocomplete="current-password"></label>
+<div class="row2"><button type="submit" data-a="entrar">Entrar</button><button type="submit" data-a="criar" class="ghost">Criar conta</button></div>
+<button type="button" id="lgEsqueci" class="ghost small">Esqueci a senha</button>
+<span class="msg" id="lgMsg" aria-live="polite"></span></form>
+<button type="button" id="lgFechar" class="ghost small" style="margin-top:10px">Fechar</button>
+</div></div>
+<div class="toast" id="toast" role="status"></div>
+<script type="text/plain" id="pyCode"># Programa LQR Itabots · Cenário E (Python no SPIKE App 3)
+# Mesmos blocos da trilha: lqr_reto, gyro_turn (rumo absoluto) e lqr_ate_objeto.
+from hub import port, motion_sensor
+import motor, motor_pair, distance_sensor, runloop, math, time
+
+# ===== Ajustes da equipe (mesmos nomes dos blocos) =====
+K_Y, K_TH, K_I = @K_Y@, @K_TH@, @K_I@
+SINAL = @SINAL@          # refaça o teste do SINAL em Python (pode ser diferente dos blocos)
+CM_ROT = @CM_ROT@        # cm por rotação da roda
+V_MIN, RAMPA, U_MAX = @V_MIN@, @RAMPA@, @U_MAX@
+VMAX = 1000        # graus/s do motor a 100% (teste da fase 1)
+ESQ, DIR, SENSOR_D = port.A, port.E, port.D
+PAR = motor_pair.PAIR_1
+RUMO = 0.0
+PERIODO_MS = 0
+
+def guinada():
+    # tilt_angles() dá décimos de grau: aqui a resolução é 0,1° (nos blocos é 1°)
+    return motion_sensor.tilt_angles()[0] / 10
+
+def erro_rumo():
+    e = guinada() - RUMO
+    if e > 180:
+        e -= 360
+    if e < -180:
+        e += 360
+    return e
+
+def tanque(esq, dir):
+    # velocidades em %, convertidas para graus/s
+    motor_pair.move_tank(PAR, int(esq * VMAX / 100), int(dir * VMAX / 100))
+
+async def _lqr(alvo_cm, vel, sentido, dist_alvo_cm=None):
+    global PERIODO_MS
+    motor.reset_relative_position(ESQ, 0)
+    motor.reset_relative_position(DIR, 0)
+    y = iy = s = s_ant = 0.0
+    n = 0
+    t0 = time.ticks_ms()
+    while s <= alvo_cm:
+        s = (abs(motor.relative_position(ESQ)) + abs(motor.relative_position(DIR))) * CM_ROT / 720
+        ds = s - s_ant
+        s_ant = s
+        th = erro_rumo()
+        y += sentido * ds * math.sin(math.radians(th))
+        iy += y * ds
+        u = SINAL * (sentido * (K_Y * y + K_I * iy) + K_TH * th)
+        u = max(-U_MAX, min(U_MAX, u))
+        resto = alvo_cm - s
+        if dist_alvo_cm is not None:
+            mm = distance_sensor.distance(SENSOR_D)   # -1 quando não vê nada
+            if mm != -1:
+                if mm / 10 < dist_alvo_cm:
+                    break
+                resto = mm / 10 - dist_alvo_cm
+        v = vel
+        if s < RAMPA:
+            v = V_MIN + (vel - V_MIN) * s / RAMPA
+        f = V_MIN + (vel - V_MIN) * resto / RAMPA
+        if f < v:
+            v = f
+        tanque(sentido * v - u, sentido * v + u)
+        n += 1
+        await runloop.sleep_ms(5)
+    motor_pair.stop(PAR)
+    if n:
+        PERIODO_MS = time.ticks_diff(time.ticks_ms(), t0) / n
+
+async def lqr_reto(rotacoes, velocidade):
+    await _lqr(abs(rotacoes) * CM_ROT, velocidade, 1 if rotacoes >= 0 else -1)
+
+async def lqr_ate_objeto(distancia, velocidade, maximo):
+    await _lqr(maximo * CM_ROT, velocidade, 1, distancia)
+
+async def gyro_turn(graus):
+    global RUMO
+    RUMO += SINAL * graus
+    if RUMO > 180:
+        RUMO -= 360
+    if RUMO < -180:
+        RUMO += 360
+    g = -SINAL if erro_rumo() > 0 else SINAL
+    tanque(25 * g, -25 * g)
+    while abs(erro_rumo()) >= 15:
+        await runloop.sleep_ms(2)
+    tanque(10 * g, -10 * g)
+    while abs(erro_rumo()) >= 1:
+        await runloop.sleep_ms(2)
+    motor_pair.stop(PAR)
+
+async def main():
+    motor_pair.pair(PAR, ESQ, DIR)
+    motion_sensor.reset_yaw(0)
+    await runloop.sleep_ms(200)
+    # ===== missões: troque pelos passos da rota =====
+    await lqr_reto(8, 50)
+    print('periodo do loop (ms):', PERIODO_MS)
+
+runloop.run(main())
+</script>
+<script type="text/plain" id="pySinal"># Teste do SINAL em Python: gire o robô para a DIREITA com a mão
+from hub import motion_sensor
+import runloop
+
+async def main():
+    motion_sensor.reset_yaw(0)
+    for i in range(50):
+        print(motion_sensor.tilt_angles()[0] / 10)
+        await runloop.sleep_ms(100)
+
+runloop.run(main())
+</script>
+<script src="firebase-config.js"></script>
+<script src="seed.js"></script>
+<script src="app.js"></script>
+<script type="module" src="fb.js"></script>
+</body></html>
