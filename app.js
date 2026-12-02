@@ -378,6 +378,13 @@ $('prog').addEventListener('click',e=>{const r=$('prog').getBoundingClientRect()
 $('prog').addEventListener('keydown',e=>{if(e.key=='ArrowRight')seek(vt+5);if(e.key=='ArrowLeft')seek(vt-5)});
 $('bVoz').addEventListener('click',()=>{voz=!voz;$('bVoz').setAttribute('aria-pressed',voz);$('bVoz').textContent=voz?'🔊 Narração ligada':'🔈 Narração';if(!voz){falando=-1;if(tts)try{tts.stop()}catch(e){}}else if(playing)falar(curScene)});
 
+/* ================= vídeo MP4 (narração ElevenLabs) ================= */
+{const v=$('vid');if(v){const VS=[0,12.01,26.5,40.84,59.17,72.17,89.66,107.68];
+ const cena=t=>{let i=0;while(i<VS.length-1&&t>=VS[i+1])i++;return i};let ult=-1;
+ const marca=()=>{const i=cena(v.currentTime);if(i==ult)return;ult=i;$('cap').textContent=SC[i]?SC[i].cap:'';document.querySelectorAll('#chap button').forEach((b,k)=>b.setAttribute('aria-current',k==i))};
+ v.addEventListener('timeupdate',marca);v.addEventListener('loadedmetadata',marca);marca();
+ $('chap').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;e.stopPropagation();v.currentTime=VS[+b.dataset.s]||0;v.play().catch(()=>{});marca()},true);
+ addEventListener('hashchange',()=>{if(location.hash.slice(1)!='inicio'&&location.hash)v.pause()});}}
 /* ================= central ================= */
 function renderCentral(){
  const fo='<option value="">Geral</option>'+F.map((f,i)=>`<option value="${i}">Fase ${i} · ${esc(f.t)}</option>`).join('');
