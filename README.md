@@ -6,51 +6,38 @@ Site de implementação do controle LQR no LEGO SPIKE Prime para as equipes Itab
 - **Com login (Google ou e-mail e senha):** o aluno registra resultados e salva os valores da equipe.
 - **Técnico:** publica diretrizes, versões de código e valores padrão, e acompanha todas as equipes na Central de comando.
 
-O site fica no **GitHub Pages** (gratuito). O login e o banco de dados ficam no **Firebase** (plano gratuito Spark, suficiente para as 4 equipes).
+O site fica no **GitHub Pages** (gratuito). O login e o banco de dados ficam no **Firebase**, projeto `programa-lqr-itabots` (plano gratuito Spark, suficiente para as 4 equipes).
 
 ---
 
-## Configuração (uma vez só, cerca de 20 minutos)
+## Configuração
 
-### 1. Criar o projeto no Firebase
-1. Entre em <https://console.firebase.google.com> com a conta Google do técnico.
-2. **Adicionar projeto** → nome `programa-lqr-itabots` → pode desativar o Google Analytics → **Criar projeto**.
+**Já feito pelo Claude** no projeto Firebase `programa-lqr-itabots`:
+- app da Web registrado e configuração colada em `firebase-config.js`;
+- banco Firestore criado (São Paulo) com as regras de `firestore.rules`;
+- login com Google e com e-mail/senha ativados.
 
-### 2. Criar o banco de dados (Firestore)
-1. No menu: **Criação → Firestore Database → Criar banco de dados**.
-2. Local: `southamerica-east1 (São Paulo)`. Modo: **produção**.
-3. Aba **Regras**: apague o que estiver lá, cole todo o conteúdo do arquivo `firestore.rules` deste repositório e clique em **Publicar**.
+**Falta fazer (cerca de 5 minutos):**
 
-### 3. Ativar o login
-1. **Criação → Authentication → Vamos começar**.
-2. Aba **Método de login**: ative **Google** (escolha o e-mail de suporte) e **E-mail/senha**.
+### 1. Autorizar o endereço do site no login
+Firebase → **Authentication → Configurações → Domínios autorizados → Adicionar domínio** → `dansales26-ux.github.io`
 
-### 4. Autorizar o endereço do site
-1. Ainda em **Authentication → Configurações → Domínios autorizados → Adicionar domínio**.
-2. Coloque o endereço do GitHub Pages, por exemplo `seu-usuario.github.io` (sem `https://` e sem o nome do repositório).
+### 2. Cadastrar o técnico
+Firebase → **Firestore Database → Dados → Iniciar coleção**
+- ID da coleção: `admins`
+- ID do documento: `dan.sales26@gmail.com` (o e-mail Google do técnico, exatamente como ele entra)
+- Um campo qualquer, por exemplo `ativo` (boolean) = `true` → **Salvar**
 
-### 5. Ligar o site ao Firebase
-1. **Configurações do projeto** (engrenagem) → **Seus apps** → ícone **`</>`** (Web) → apelido `site` → **Registrar app**. Não precisa ativar o Hosting.
-2. Copie o objeto `firebaseConfig = { ... }` que aparece.
-3. Abra o arquivo `firebase-config.js` deste repositório (no GitHub: clique no arquivo → lápis ✏️), troque `null` pelo objeto copiado e salve (**Commit changes**).
+Repita para cada técnico. O técnico precisa entrar no site **com o Google**.
 
-### 6. Cadastrar o técnico
-1. **Firestore Database → Dados → Iniciar coleção**: ID da coleção `admins`.
-2. ID do documento: o **e-mail Google do técnico**, exatamente como ele entra (ex.: `tecnico@gmail.com`).
-3. Adicione um campo qualquer, por exemplo `ativo` (boolean) = `true` → **Salvar**.
-4. Repita para cada técnico. O técnico precisa entrar no site **com o Google** (o e-mail precisa ser verificado).
+### 3. Ligar o GitHub Pages
+No repositório: **Settings → Pages** → Source: `Deploy from a branch` · Branch: `main` · pasta `/ (root)` → **Save**.
+Em 1 ou 2 minutos o site fica em <https://dansales26-ux.github.io/programa-lqr-itabots/>.
 
-### 7. Publicar no GitHub Pages
-1. No repositório: **Settings → Pages**.
-2. **Source:** `Deploy from a branch` · **Branch:** `main` · pasta `/ (root)` → **Save**.
-3. Em 1 ou 2 minutos aparece o endereço: `https://seu-usuario.github.io/programa-lqr-itabots/`.
-
-### 8. Primeiro acesso do técnico
-1. Abra o site, clique em **Entrar → Entrar com Google** com o e-mail cadastrado no passo 6. No topo deve aparecer **“Técnico · …”**.
-2. Vá em **4 · Central de comando → Carregar dados iniciais**. Isso traz os valores padrão (K_Y 6,9, K_TH 3,0…), os 3 códigos aprovados e a primeira diretriz.
+### 4. Primeiro acesso do técnico
+1. Abra o site → **Entrar → Entrar com Google** com o e-mail do passo 2. No topo deve aparecer **“Técnico · …”**.
+2. **4 · Central de comando → Carregar dados iniciais** (valores padrão, os 3 códigos aprovados e a primeira diretriz).
 3. Envie o endereço do site para os alunos.
-
----
 
 ## Para os alunos
 1. Abra o site e escolha a sua equipe no topo.
@@ -66,16 +53,15 @@ Para mudar o conteúdo, substitua os arquivos no repositório (Add file → Uplo
 | `index.html` | Página e visual |
 | `app.js` | Trilha, vídeo animado, calculadora, Central de comando |
 | `fb.js` | Conexão com o Firebase (login e banco) |
-| `firebase-config.js` | **Onde colar a configuração do seu projeto** (passo 5) |
-| `firestore.rules` | Regras de segurança do banco (passo 2) |
+| `firebase-config.js` | Configuração do projeto Firebase (já preenchida) |
+| `firestore.rules` | Regras de segurança do banco (já publicadas no Firebase) |
 | `seed.js` | Dados iniciais do botão “Carregar dados iniciais” |
 | `img/` | Logos das equipes |
 
 ## Problemas comuns
 | O que aparece | O que fazer |
 |---|---|
-| “Banco de dados não configurado” | Falta o passo 5 (`firebase-config.js`). |
-| “Este endereço ainda não está autorizado” ao entrar | Falta o passo 4. |
-| “Esse tipo de login não está ativado” | Falta o passo 3. |
-| Técnico entra mas aparece “Aluno” | O e-mail no passo 6 não é igual ao do login, ou entrou com e-mail/senha em vez do Google. |
+| “Este endereço ainda não está autorizado” ao entrar | Falta o passo 1. |
+| Técnico entra mas aparece “Aluno” | O e-mail no passo 2 não é igual ao do login, ou entrou com e-mail/senha em vez do Google. |
+| “Banco de dados não configurado” | O arquivo `firebase-config.js` foi apagado ou voltou para `null`. |
 | Narração do vídeo não aparece | O navegador não tem voz em português; as legendas continuam funcionando. |
