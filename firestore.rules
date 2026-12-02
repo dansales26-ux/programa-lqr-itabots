@@ -4,10 +4,11 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function logado() { return request.auth != null; }
-    // Técnico = conta com e-mail verificado (ex.: Google) cadastrada na coleção "admins"
+    // Técnico = e-mail verificado (Google) na lista abaixo OU cadastrado na coleção "admins"
     function tecnico() {
       return logado() && request.auth.token.email_verified == true
-        && exists(/databases/$(database)/documents/admins/$(request.auth.token.email));
+        && (request.auth.token.email in ['dan.sales26@gmail.com']
+            || exists(/databases/$(database)/documents/admins/$(request.auth.token.email)));
     }
 
     match /admins/{email} {

@@ -30,7 +30,9 @@ if (!cfg || !cfg.apiKey) {
     criar: async (e, s, nome) => { const c = await createUserWithEmailAndPassword(auth, e, s); if (nome) await updateProfile(c.user, { displayName: nome }); return c; },
     esqueci: e => sendPasswordResetEmail(auth, e),
     sair: () => signOut(auth),
-    ehTecnico: async u => { try { return u && u.email ? (await getDoc(doc(fs, "admins", u.email))).exists() : false; } catch (err) { return false; } }
+    ehTecnico: async u => { if (!u || !u.email) return false;
+      if (u.emailVerified && (window.TECNICOS || []).includes(u.email.toLowerCase())) return true;
+      try { return (await getDoc(doc(fs, "admins", u.email))).exists(); } catch (err) { return false; } }
   };
   window.dispatchEvent(new Event("fb-ready"));
 }

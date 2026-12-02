@@ -13,6 +13,9 @@ window.FIREBASE_CONFIG = {
   appId: "1:253862791490:web:b8c52057a5c24bbb7ca0db"
 };
 
+// E-mails Google dos técnicos (os mesmos que estão em firestore.rules).
+window.TECNICOS = ["dan.sales26@gmail.com"];
+
 // Exemplo de como fica depois de colar:
 // window.FIREBASE_CONFIG = {
 //   apiKey: "AIza...",

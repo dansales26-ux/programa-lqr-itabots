@@ -22,13 +22,10 @@ O site fica no **GitHub Pages** (gratuito). O login e o banco de dados ficam no 
 ### 1. Autorizar o endereço do site no login
 Firebase → **Authentication → Configurações → Domínios autorizados → Adicionar domínio** → `dansales26-ux.github.io`
 
-### 2. Cadastrar o técnico
-Firebase → **Firestore Database → Dados → Iniciar coleção**
-- ID da coleção: `admins`
-- ID do documento: `dan.sales26@gmail.com` (o e-mail Google do técnico, exatamente como ele entra)
-- Um campo qualquer, por exemplo `ativo` (boolean) = `true` → **Salvar**
-
-Repita para cada técnico. O técnico precisa entrar no site **com o Google**.
+### 2. Técnico
+O e-mail `dan.sales26@gmail.com` já está cadastrado como técnico (em `firestore.rules` e em `firebase-config.js`). Para **outro técnico**, uma das duas opções:
+- **Pelo console:** Firebase → Firestore Database → Dados → **+ Iniciar coleção** → ID `admins` → **Próxima** → em “ID do documento” apague o automático e escreva o e-mail Google do técnico → Campo `ativo`, Tipo `boolean`, Valor `true` → **Salvar**.
+- **Ou peça ao Claude** para acrescentar o e-mail na lista das regras e do site.
 
 ### 3. Ligar o GitHub Pages
 No repositório: **Settings → Pages** → Source: `Deploy from a branch` · Branch: `main` · pasta `/ (root)` → **Save**.
@@ -62,6 +59,6 @@ Para mudar o conteúdo, substitua os arquivos no repositório (Add file → Uplo
 | O que aparece | O que fazer |
 |---|---|
 | “Este endereço ainda não está autorizado” ao entrar | Falta o passo 1. |
-| Técnico entra mas aparece “Aluno” | O e-mail no passo 2 não é igual ao do login, ou entrou com e-mail/senha em vez do Google. |
+| Técnico entra mas aparece “Aluno” | Entrou com e-mail/senha em vez do Google, ou o e-mail não está na lista de técnicos (passo 2). |
 | “Banco de dados não configurado” | O arquivo `firebase-config.js` foi apagado ou voltou para `null`. |
 | Narração do vídeo não aparece | O navegador não tem voz em português; as legendas continuam funcionando. |
